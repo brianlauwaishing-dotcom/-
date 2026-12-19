@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雷諾曼三牌占卜｜實體 NFC 感應</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: {
+              DEFAULT: '#293B3E',
+              deep: '#1E2C2F',
+              soft: '#3D5256',
+              muted: '#5D6E71',
+            },
+            sand: {
+              DEFAULT: '#DFCFB3',
+              light: '#EFE4D0',
+              dim: '#C9B798',
+            },
+            taupe: {
+              DEFAULT: '#AFA294',
+              light: '#D8D0C6',
+              pale: '#EAE5DD',
+            },
+            cream: {
+              DEFAULT: '#F1E5CD',
+              soft: '#F7F1E3',
+            },
+            paper: {
+              DEFAULT: '#FCFCF8',
+              alt: '#F6F4EE',
+            },
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"PingFang TC"', '"Helvetica Neue"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --ink: #293B3E;
+      --sand: #DFCFB3;
+      --taupe: #AFA294;
+      --cream: #F1E5CD;
+      --paper: #FCFCF8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #EFECE5;
+      color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang TC", "Helvetica Neue", system-ui, sans-serif;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    /* Mobile portrait frame */
+    .phone-stage {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: var(--paper);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    @media (min-width: 480px) {
+      body {
+        padding: 18px 0;
+      }
+      .phone-stage {
+        min-height: calc(100dvh - 36px);
+        border-radius: 26px;
+        border: 1px solid rgba(175, 162, 148, 0.45);
+        box-shadow: 0 22px 60px rgba(41, 59, 62, 0.12);
+      }
+    }
+
+    /* Subtle dot-grid & arc background motif (inspired by card-back.jpg) */
+    .bg-ornament {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      opacity: 0.42;
+      transition: opacity 0.45s ease;
+    }
+
+    .bg-ornament .dot-cluster {
+      position: absolute;
+      width: 64px;
+      height: 84px;
+      background-image: radial-gradient(#AFA294 1.25px, transparent 1.25px);
+      background-size: 13px 13px;
+      opacity: 0.48;
+    }
+
+    /* Pause decorative motion on reveal / reading */
+    .decor-paused .nfc-pulse,
+    .decor-paused .tap-card-float,
+    .decor-paused .ambient-drift {
+      animation: none !important;
+      opacity: 0.55;
+    }
+
+    .ambient-drift {
+      animation: ambientFloat 9s ease-in-out infinite;
+    }
+    @keyframes ambientFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* Screen transition */
+    .screen-fade {
+      animation: fadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Step 2: Two-stack physical shuffle along short curved arcs */
+    .shuffle-stage {
+      position: relative;
+      height: 214px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .shuffle-stack {
+      position: absolute;
+      width: 102px;
+      height: 158px;
+      will-change: transform;
+    }
+
+    .shuffle-card-layer {
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      background-color: #293B3E;
+      border: 1px solid rgba(223, 207, 179, 0.55);
+      box-shadow: 0 10px 24px rgba(41, 59, 62, 0.18);
+    }
+
+    .shuffle-card-layer img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .stack-left {
+      z-index: 2;
+      animation: stackLeftArc 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+
+    .stack-right {
+      z-index: 1;
+      animation: stackRightArc 3.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+
+    /* Gather smoothly to center when user taps 我洗好了 */
+    .shuffle-stage.is-gathering .stack-left,
+    .shuffle-stage.is-gathering .stack-right {
+      animation: none !important;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+    }
+    .shuffle-stage.is-gathering .stack-left {
+      transform: translate(0px, 0px) rotate(0deg) scale(0.98);
+    }
+    .shuffle-stage.is-gathering .stack-right {
+      transform: translate(0px, 2px) rotate(0deg) scale(0.96);
+    }
+
+    @keyframes stackLeftArc {
+      0%, 100% {
+        transform: translate(-18px, 2px) rotate(-4deg);
+        z-index: 2;
+      }
+      24% {
+        transform: translate(-64px, -14px) rotate(-13deg);
+        z-index: 2;
+      }
+      46% {
+        transform: translate(-4px, -4px) rotate(1deg);
+        z-index: 3;
+      }
+      68% {
+        transform: translate(40px, -10px) rotate(8deg);
+        z-index: 1;
+      }
+      84% {
+        transform: translate(2px, 0px) rotate(-1deg);
+        z-index: 1;
+      }
+    }
+
+    @keyframes stackRightArc {
+      0%, 100% {
+        transform: translate(18px, 4px) rotate(4deg);
+        z-index: 1;
+      }
+      24% {
+        transform: translate(64px, -10px) rotate(13deg);
+        z-index: 1;
+      }
+      46% {
+        transform: translate(4px, 0px) rotate(-1deg);
+        z-index: 2;
+      }
+      68% {
+        transform: translate(-40px, -14px) rotate(-8deg);
+        z-index: 3;
+      }
+      84% {
+        transform: translate(-2px, 2px) rotate(1deg);
+        z-index: 2;
+      }
+    }
+
+    /* Step 3: Non-blocking card slot pop-in & central 8-point star flash */
+    @keyframes slotBackArrive {
+      0% { opacity: 0; transform: translateY(10px) scale(0.94); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .slot-just-lit {
+      animation: slotBackArrive 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes starFlashOnce {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.55); }
+      32% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); filter: drop-shadow(0 0 10px rgba(241, 229, 205, 0.95)); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.38); }
+    }
+    .star-signal-flash {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 58%;
+      height: 58%;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 10;
+    }
+    .star-signal-flash.is-active {
+      animation: starFlashOnce 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-4px); }
+      40% { transform: translateX(4px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    .slot-duplicate-shake {
+      animation: gentleShake 0.42s ease-in-out;
+    }
+
+    /* NFC wave pulse */
+    @keyframes nfcWave {
+      0% { opacity: 0.22; }
+      50% { opacity: 0.95; }
+      100% { opacity: 0.22; }
+    }
+    .nfc-pulse {
+      animation: nfcWave 2.1s ease-in-out infinite;
+    }
+
+    @keyframes cardTapFloat {
+      0%, 100% { transform: translate(0px, 0px) rotate(-5deg); }
+      50% { transform: translate(-5px, -2px) rotate(-2deg); }
+    }
+    .tap-card-float {
+      animation: cardTapFloat 2.3s ease-in-out infinite;
+    }
+
+    /* Step 4: 3D Vertical Axis Card Flip */
+    .card-perspective {
+      perspective: 1100px;
+    }
+
+    .card-flipper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3.05;
+      transform-style: preserve-3d;
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-flipper.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .card-face-front {
+      transform: rotateY(180deg);
+    }
+
+    /* Toast */
+    .toast-enter {
+      animation: toastPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes toastPop {
+      from { opacity: 0; transform: translate(-50%, 8px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Respect OS Reduce Motion setting */
+    @media (prefers-reduced-motion: reduce) {
+      .stack-left,
+      .stack-right,
+      .ambient-drift,
+      .nfc-pulse,
+      .tap-card-float {
+        animation: none !important;
+      }
+      .stack-left {
+        transform: translate(-18px, 0px);
+      }
+      .stack-right {
+        transform: translate(18px, 0px);
+      }
+      .shuffle-stage.is-gathering .stack-left,
+      .shuffle-stage.is-gathering .stack-right {
+        transition: opacity 0.25s ease !important;
+        transform: translate(0px, 0px) !important;
+      }
+      .screen-fade {
+        animation: reducedFade 0.25s ease forwards !important;
+      }
+      .slot-just-lit {
+        animation: reducedFade 0.25s ease forwards !important;
+      }
+      .card-flipper {
+        transition: none !important;
+        transform: none !important;
+      }
+      .card-face-front {
+        transform: none !important;
+        opacity: 0;
+        transition: opacity 0.35s ease !important;
+      }
+      .card-face-back {
+        opacity: 1;
+        transition: opacity 0.35s ease !important;
+      }
+      .card-flipper.is-flipped .card-face-front {
+        opacity: 1;
+      }
+      .card-flipper.is-flipped .card-face-back {
+        opacity: 0;
+      }
+      .star-signal-flash.is-active {
+        animation: reducedFade 0.4s ease !important;
+      }
+    }
+
+    @keyframes reducedFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-stage" id="appRoot">
+    <!-- Subtle Geometric Background Ornament (dots & arcs) -->
+    <div class="bg-ornament" aria-hidden="true">
+      <div class="dot-cluster ambient-drift" style="top: 64px; left: -12px;"></div>
+      <div class="dot-cluster ambient-drift" style="bottom: 90px; right: -10px;"></div>
+      <svg viewBox="0 0 430 180" class="w-full absolute top-0 left-0 opacity-35">
+        <path d="M-20 40 Q 90 -10, 175 62" fill="none" stroke="#DFCFB3" stroke-width="1.2" />
+        <path d="M265 -10 Q 345 48, 450 28" fill="none" stroke="#AFA294" stroke-width="0.9" />
+      </svg>
+    </div>
+
+    <!-- Top Header & Progress Dots -->
+    <header class="relative z-10 px-5 pt-4 pb-2 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-ink shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+        </svg>
+        <span class="text-sm font-medium tracking-[0.14em] text-ink">雷諾曼三牌占卜</span>
+      </div>
+      <div class="flex items-center gap-1.5" id="stepDots" aria-label="占卜進度">
+        <span data-dot="ask" class="w-5 h-1.5 rounded-full bg-ink transition-all duration-300"></span>
+        <span data-dot="shuffle" class="w-1.5 h-1.5 rounded-full bg-taupe/45 transition-all duration-300"></span>
+        <span data-dot="scan" class="w-1.5 h-1.5 rounded-full bg-taupe/45 transition-all duration-300"></span>
+        <span data-dot="reading" class="w-1.5 h-1.5 rounded-full bg-taupe/45 transition-all duration-300"></span>
+      </div>
+    </header>
+
+    <!-- Main Dynamic View Container -->
+    <main class="relative z-10 flex-1 flex flex-col px-5 pb-6 pt-1" id="mainView">
+
+      <!-- ==================== STEP 1: ASK ==================== -->
+      <section id="screen-ask" class="flex-1 flex flex-col justify-between screen-fade">
+        <div class="flex flex-col items-center pt-1">
+          <!-- Fortune Teller Flat Silhouette Illustration (matches CHILD & MAN cards) -->
+          <div class="w-48 h-48 flex items-center justify-center">
+            <img
+              data-fortune-teller
+              src="images/fortune-teller.jpg"
+              alt="雷諾曼占卜師"
+              class="w-full h-full object-contain mix-blend-multiply"
+            />
+          </div>
+
+          <h1 class="mt-1 text-2xl font-medium tracking-[0.12em] text-ink text-center">
+            你想問甚麼？
+          </h1>
+          <p class="mt-1.5 text-xs text-ink-muted text-center leading-relaxed max-w-[280px]">
+            靜心寫下此刻最在意的一件事，待會將由你親手洗牌並依序感應三張實體雷諾曼卡。
+          </p>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-4">
+          <div class="rounded-2xl bg-paper border border-taupe/60 p-4 shadow-[0_6px_24px_rgba(41,59,62,0.05)] focus-within:border-ink transition-colors">
+            <label for="questionInput" class="flex items-center gap-1.5 text-[11px] font-medium tracking-[0.14em] text-ink-muted mb-2">
+              <svg class="w-3 h-3 text-ink" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+              </svg>
+              <span>你的占卜問題</span>
+            </label>
+            <textarea
+              id="questionInput"
+              rows="3"
+              maxlength="140"
+              placeholder="我可以怎樣準備下一次面試？"
+              class="w-full bg-transparent text-ink placeholder-taupe text-[15px] leading-relaxed resize-none focus:outline-none"
+            ></textarea>
+            <div class="mt-2.5 pt-2 border-t border-taupe-pale flex items-center justify-between text-[11px] text-taupe">
+              <span id="questionHint">輸入問題後即可開始占卜</span>
+              <span id="charCount">0 / 140</span>
+            </div>
+          </div>
+
+          <button
+            id="startBtn"
+            type="button"
+            disabled
+            class="w-full py-3.5 rounded-full text-sm font-medium tracking-[0.18em] transition-all duration-300 flex items-center justify-center gap-2 bg-taupe-pale text-taupe border border-taupe-light cursor-not-allowed"
+          >
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+            </svg>
+            <span>開始占卜</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 2: SHUFFLE ==================== -->
+      <section id="screen-shuffle" class="hidden flex-1 flex flex-col justify-between screen-fade">
+        <div class="pt-3 flex flex-col items-center">
+          <div class="flex items-center gap-1.5 text-[11px] tracking-[0.2em] text-ink-muted uppercase">
+            <span>Step 02</span>
+            <span>·</span>
+            <span>洗牌儀式</span>
+          </div>
+
+          <!-- Two Stacks Shuffling Along Short Curved Arcs (Real Card Back) -->
+          <div class="shuffle-stage mt-4" id="shuffleStage" aria-hidden="true">
+            <div class="shuffle-stack stack-left" data-shuffle-stack="left"></div>
+            <div class="shuffle-stack stack-right" data-shuffle-stack="right"></div>
+          </div>
+
+          <h2 class="mt-4 text-lg font-medium tracking-[0.06em] text-ink text-center leading-relaxed max-w-[300px]">
+            請拿起手上的牌，想著剛才的問題，按自己的節奏洗牌
+          </h2>
+          <p class="mt-1.5 text-xs text-ink-muted text-center">
+            洗好後抽出三張牌備用，隨時可點下方按鈕進入感應。
+          </p>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-4">
+          <!-- Preserved Question Box -->
+          <div class="rounded-2xl bg-paper-alt border border-taupe/45 px-4 py-3.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] tracking-[0.14em] text-ink-muted font-medium">你的問題</span>
+              <button
+                id="editQuestionBtn"
+                type="button"
+                class="text-[11px] text-ink-soft hover:text-ink underline underline-offset-4 transition-colors"
+              >
+                修改問題
+              </button>
+            </div>
+            <p id="shuffleQuestionText" class="text-sm text-ink leading-relaxed break-words"></p>
+          </div>
+
+          <button
+            id="doneShuffleBtn"
+            type="button"
+            class="w-full py-3.5 rounded-full text-sm font-medium tracking-[0.18em] bg-ink text-paper shadow-[0_8px_22px_rgba(41,59,62,0.18)] hover:bg-ink-deep active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+          >
+            <svg class="w-3.5 h-3.5 text-sand shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+            </svg>
+            <span>我洗好了</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 3 & 4: SCAN & REVEAL ==================== -->
+      <section id="screen-scan" class="hidden flex-1 flex flex-col justify-between screen-fade">
+        <!-- Upper Section: Fortune Teller + Phone Back Hint -->
+        <div class="pt-1">
+          <div class="grid grid-cols-12 gap-2.5 items-center rounded-2xl bg-paper-alt border border-taupe/40 p-3">
+            <!-- Fortune Teller Silhouette -->
+            <div class="col-span-5 flex items-center justify-center">
+              <div class="w-full aspect-square max-w-[122px]">
+                <img
+                  data-fortune-teller
+                  src="images/fortune-teller.jpg"
+                  alt="占卜師引導感應"
+                  class="w-full h-full object-contain mix-blend-multiply"
+                />
+              </div>
+            </div>
+
+            <!-- Phone Back NFC Hint -->
+            <div class="col-span-7 flex flex-col justify-between pl-0.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] tracking-[0.16em] text-ink-muted font-medium">實體感應</span>
+                <span
+                  id="scanProgressBadge"
+                  class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-ink text-paper tracking-[0.06em]"
+                >
+                  已感應 0／3
+                </span>
+              </div>
+
+              <div class="my-2 flex items-center gap-2">
+                <!-- Phone Back + Physical Card SVG (new palette) -->
+                <svg viewBox="0 0 88 68" class="w-[70px] h-[54px] shrink-0" aria-label="手機背面感應示意">
+                  <rect x="6" y="6" width="33" height="56" rx="7" fill="#FCFCF8" stroke="#293B3E" stroke-width="1.5" />
+                  <rect x="11" y="11" width="11" height="14" rx="2.8" fill="#F1E5CD" stroke="#293B3E" stroke-width="0.9" />
+                  <circle cx="16.5" cy="15" r="1.7" fill="#293B3E" />
+                  <circle cx="16.5" cy="21" r="1.7" fill="#293B3E" />
+                  <circle cx="28" cy="25" r="5" fill="#F1E5CD" class="nfc-pulse" />
+                  <path d="M43 18 C47 21 47 27 43 30" fill="none" stroke="#293B3E" stroke-width="1.35" stroke-linecap="round" class="nfc-pulse" />
+                  <path d="M47 14 C53 19 53 29 47 34" fill="none" stroke="#AFA294" stroke-width="1.2" stroke-linecap="round" class="nfc-pulse" />
+                  <g class="tap-card-float">
+                    <rect x="54" y="13" width="24" height="36" rx="3.5" fill="#293B3E" />
+                    <path d="M66 23 L67.2 28.4 L71 25.5 L68.1 29.3 L73.5 30.5 L68.1 31.7 L71 35.5 L67.2 32.6 L66 38 L64.8 32.6 L61 35.5 L63.9 31.7 L58.5 30.5 L63.9 29.3 L61 25.5 L64.8 28.4 Z" fill="#DFCFB3" />
+                  </g>
+                </svg>
+
+                <p id="scanPromptText" class="text-xs text-ink leading-relaxed font-medium">
+                  請把第一張牌輕貼手機背面
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Feedback Alert Banner -->
+          <div id="scanFeedbackSlot" class="mt-2.5 min-h-[34px] flex items-center justify-center">
+            <div
+              id="scanFeedbackBanner"
+              class="hidden w-full rounded-xl px-3.5 py-2 text-xs text-center border transition-all"
+              role="status"
+              aria-live="polite"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Middle Section: 3 Horizontal Taupe Card Slots -->
+        <div class="my-2">
+          <div class="grid grid-cols-3 gap-2.5" id="scanSlotsGrid">
+            <!-- Slot 0 -->
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full card-perspective" id="slotWrapper-0">
+                <div class="card-flipper" id="slotFlipper-0">
+                  <div class="card-face card-face-back" id="slotBack-0"></div>
+                  <div class="card-face card-face-front" id="slotFront-0"></div>
+                </div>
+              </div>
+              <span id="slotLabel-0" class="text-[11px] tracking-[0.08em] text-taupe">第一張</span>
+            </div>
+
+            <!-- Slot 1 -->
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full card-perspective" id="slotWrapper-1">
+                <div class="card-flipper" id="slotFlipper-1">
+                  <div class="card-face card-face-back" id="slotBack-1"></div>
+                  <div class="card-face card-face-front" id="slotFront-1"></div>
+                </div>
+              </div>
+              <span id="slotLabel-1" class="text-[11px] tracking-[0.08em] text-taupe">第二張</span>
+            </div>
+
+            <!-- Slot 2 -->
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full card-perspective" id="slotWrapper-2">
+                <div class="card-flipper" id="slotFlipper-2">
+                  <div class="card-face card-face-back" id="slotBack-2"></div>
+                  <div class="card-face card-face-front" id="slotFront-2"></div>
+                </div>
+              </div>
+              <span id="slotLabel-2" class="text-[11px] tracking-[0.08em] text-taupe">第三張</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lower Section: Real Web NFC Controls + Optional 36-Card Test Tool -->
+        <div class="mt-2.5 flex flex-col gap-2.5">
+          <div id="nfcControlPanel" class="rounded-2xl bg-paper-alt border border-taupe/45 p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <span id="nfcStatusDot" class="w-2 h-2 rounded-full bg-taupe"></span>
+                <span id="nfcStatusLabel" class="text-xs font-medium tracking-[0.08em] text-ink">尚未啟動實體 NFC</span>
+              </div>
+              <button
+                id="toggleSimModeBtn"
+                type="button"
+                class="text-[11px] text-ink-soft hover:text-ink underline underline-offset-4 transition-colors"
+              >
+                切換模擬模式
+              </button>
+            </div>
+
+            <button
+              id="startNfcBtn"
+              type="button"
+              class="w-full py-3 rounded-full text-sm font-medium tracking-[0.18em] bg-ink text-paper shadow-[0_6px_18px_rgba(41,59,62,0.16)] hover:bg-ink-deep active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+            >
+              <svg class="w-3.5 h-3.5 text-sand shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+              </svg>
+              <span>開始感應</span>
+            </button>
+
+            <button
+              id="stopNfcBtn"
+              type="button"
+              class="hidden w-full py-2.5 rounded-full text-xs font-medium tracking-[0.14em] bg-paper text-ink border border-ink/35 hover:bg-cream-soft transition-all"
+            >
+              暫停感應
+            </button>
+
+            <div id="nfcFallbackBox" class="hidden mt-2.5 rounded-xl bg-cream-soft border border-taupe/60 p-3">
+              <p id="nfcFallbackMsg" class="text-xs text-ink leading-relaxed"></p>
+              <div class="mt-2.5 flex items-center gap-2">
+                <button
+                  id="enterSimModeBtn"
+                  type="button"
+                  class="flex-1 py-2 px-3 rounded-full text-xs font-medium tracking-[0.1em] bg-ink text-paper hover:bg-ink-deep transition-all"
+                >
+                  進入模擬模式
+                </button>
+                <button
+                  id="retryNfcBtn"
+                  type="button"
+                  class="py-2 px-3 rounded-full text-xs font-medium tracking-[0.06em] bg-paper text-ink border border-taupe hover:bg-taupe-pale transition-all"
+                >
+                  重試 NFC
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mock NFC Test Tool (36-card selector by number) -->
+          <div id="testToolPanel" class="hidden rounded-2xl bg-paper border border-dashed border-taupe p-3.5">
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-1.5">
+                <svg class="w-3 h-3 text-ink" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+                </svg>
+                <span class="text-xs font-medium tracking-[0.1em] text-ink">模擬模式・測試工具</span>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-cream-soft text-ink-muted border border-sand">
+                LEN-01～36
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2 mb-3">
+              <button
+                id="mockPrevCardBtn"
+                type="button"
+                aria-label="上一張牌"
+                class="w-9 h-10 shrink-0 rounded-xl bg-paper-alt border border-taupe/60 text-ink text-base hover:bg-cream-soft active:scale-95 transition-all"
+              >
+                ‹
+              </button>
+              <select
+                id="mockCardSelect"
+                aria-label="按牌號選擇要模擬感應的牌"
+                class="flex-1 h-10 px-3 rounded-xl bg-paper-alt border border-taupe/70 text-ink text-xs font-medium focus:outline-none focus:border-ink"
+              ></select>
+              <button
+                id="mockNextCardBtn"
+                type="button"
+                aria-label="下一張牌"
+                class="w-9 h-10 shrink-0 rounded-xl bg-paper-alt border border-taupe/60 text-ink text-base hover:bg-cream-soft active:scale-95 transition-all"
+              >
+                ›
+              </button>
+            </div>
+
+            <button
+              id="simulateScanBtn"
+              type="button"
+              class="w-full py-2.5 rounded-full text-xs font-medium tracking-[0.16em] bg-ink text-paper hover:bg-ink-deep active:scale-[0.99] transition-all"
+            >
+              模擬感應
+            </button>
+            <p id="mockSelectedMeta" class="mt-2 text-[11px] text-ink-muted text-center leading-snug">
+              與實體 NFC 共用同一套判斷邏輯，可自由選牌或重複感應測試
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 5: READING ==================== -->
+      <section id="screen-reading" class="hidden flex-1 flex flex-col justify-between screen-fade">
+        <!-- Upper Section: Warm white card with Ink green question & AI Reading -->
+        <div class="rounded-2xl bg-paper border border-taupe/60 p-4 shadow-[0_8px_28px_rgba(41,59,62,0.06)]">
+          <!-- Original Question -->
+          <div class="pb-3 border-b border-taupe-pale">
+            <span class="text-[10px] tracking-[0.18em] text-ink-muted font-medium">你的提問</span>
+            <p id="readingQuestionText" class="mt-1 text-[15px] font-medium text-ink leading-relaxed break-words"></p>
+          </div>
+
+          <!-- AI Reading -->
+          <div class="pt-3">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cream-soft border border-sand text-ink text-[11px] tracking-[0.12em] font-medium">
+                <svg class="w-3 h-3 text-ink" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+                </svg>
+                <span>AI 解讀</span>
+              </span>
+              <span id="readingSequenceText" class="text-[11px] text-ink-muted font-medium"></span>
+            </div>
+
+            <!-- Loading State -->
+            <div id="readingLoadingState" class="hidden py-5 flex flex-col items-center justify-center gap-2.5 text-center">
+              <div class="w-6 h-6 rounded-full border-2 border-sand border-t-ink animate-spin"></div>
+              <p class="text-[13px] font-medium tracking-[0.06em] text-ink">正在解讀你的三張牌……</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="readingErrorState" class="hidden py-3 rounded-xl bg-cream-soft border border-taupe/60 px-3.5 text-center">
+              <p id="readingErrorText" class="text-xs text-ink leading-relaxed"></p>
+              <button
+                id="retryReadingBtn"
+                type="button"
+                class="mt-2.5 px-4 py-1.5 rounded-full text-xs font-medium tracking-[0.12em] bg-ink text-paper hover:bg-ink-deep transition-all"
+              >
+                重新取得解讀
+              </button>
+            </div>
+
+            <!-- Success Body -->
+            <div id="readingBodyText" class="text-[13.5px] text-ink leading-[1.82] space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="my-4 grid grid-cols-2 gap-3">
+          <button
+            id="copyReadingBtn"
+            type="button"
+            class="py-3 px-4 rounded-full text-xs font-medium tracking-[0.14em] bg-ink text-paper shadow-[0_6px_18px_rgba(41,59,62,0.16)] hover:bg-ink-deep active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+          >
+            <svg class="w-3.5 h-3.5 text-sand shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 1 L13.9 8.4 L20.1 4.1 L15.8 10.3 L23 12 L15.8 13.7 L20.1 19.9 L13.9 15.6 L12 23 L10.1 15.6 L3.9 19.9 L8.2 13.7 L1 12 L8.2 10.3 L3.9 4.1 L10.1 8.4 Z"/>
+            </svg>
+            <span id="copyBtnLabel">複製解讀</span>
+          </button>
+
+          <button
+            id="restartBtn"
+            type="button"
+            class="py-3 px-4 rounded-full text-xs font-medium tracking-[0.14em] bg-paper text-ink border border-ink/35 hover:bg-cream-soft active:scale-[0.98] transition-all"
+          >
+            重新占卜
+          </button>
+        </div>
+
+        <!-- Lower Section: Three Revealed Cards -->
+        <div>
+          <div class="flex items-center justify-between mb-2 px-0.5">
+            <span class="text-[11px] font-medium tracking-[0.14em] text-ink-muted">本次揭曉牌陣</span>
+            <span class="text-[10px] text-taupe">依左至右感應順序</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5" id="readingCardsRow"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast -->
+    <div
+      id="toast"
+      class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-ink text-paper text-xs tracking-[0.1em] shadow-lg whitespace-nowrap"
+      role="status"
+      aria-live="polite"
+    ></div>
+  </div>
+
+  <script src="cards.js"></script>
+  <script>
+    /**
+     * ============================================================
+     * 1. 雷諾曼 36 張牌集中管理資料表 (讀取自 cards.js)
+     * ============================================================
+     */
+    const CARDS_LIST = window.LENORMAND_DECK.CARDS_LIST;
+    const LENORMAND_CARDS = window.LENORMAND_DECK.CARDS_BY_ID;
+    const POSITION_LABELS = ['第一張', '第二張', '第三張'];
+    const READING_API_ENDPOINT = '/api/reading';
+
+    /**
+     * ============================================================
+     * 2. 應用程式狀態 (Single Source of Truth)
+     * ============================================================
+     */
+    const appState = {
+      step: 'ask', // 'ask' | 'shuffle' | 'scan' | 'revealing' | 'reading'
+      question: '',
+      scannedCards: [],
+      selectedMockCard: 'child', // 預設 13 小孩（已附實圖，方便立即預覽）
+      simulationMode: false,
+      nfcState: 'idle',
+      nfcMessage: '',
+      readingStatus: 'idle',
+      aiReadingText: '',
+      readingErrorMsg: '',
+      isGatheringShuffle: false,
+      activeTimers: [],
+    };
+
+    const prefersReducedMotion = () =>
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function clearAllTimers() {
+      appState.activeTimers.forEach((t) => clearTimeout(t));
+      appState.activeTimers = [];
+    }
+
+    function scheduleTimer(fn, ms) {
+      const id = setTimeout(fn, ms);
+      appState.activeTimers.push(id);
+      return id;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * ============================================================
+     * 3. 集中式卡牌接收邏輯 (Web NFC 與模擬感應共用)
+     * ============================================================
+     */
+    const LenormandNFCBridge = {
+      _abortController: null,
+      _reader: null,
+
+      resolveCardId(rawInput) {
+        const card = window.LENORMAND_DECK.resolveCard(rawInput);
+        return card ? card.id : null;
+      },
+
+      receiveCard(rawPayload) {
+        if (appState.step !== 'scan') {
+          return { accepted: false, reason: 'NOT_IN_SCAN_STEP' };
+        }
+
+        const cardId = this.resolveCardId(rawPayload);
+        if (!cardId) {
+          showScanFeedback('duplicate', '無法辨識此卡片（非 LEN-01～LEN-36），請移開後改貼正確的雷諾曼實體卡');
+          return { accepted: false, reason: 'UNKNOWN_CARD' };
+        }
+
+        // 重複感應：不佔用新牌位，只提示使用者
+        const existingIndex = appState.scannedCards.indexOf(cardId);
+        if (existingIndex !== -1) {
+          showScanFeedback('duplicate', '這張牌已感應，請移開後換下一張尚未感應的牌');
+          triggerDuplicateSlotShake(existingIndex);
+          return { accepted: false, reason: 'DUPLICATE_CARD', existingIndex };
+        }
+
+        if (appState.scannedCards.length >= 3) {
+          return { accepted: false, reason: 'SLOTS_FULL' };
+        }
+
+        // 有效新牌：立即更新進度並依實際順序點亮對應牌位（動畫不阻擋下一張）
+        const newSlotIndex = appState.scannedCards.length;
+        appState.scannedCards.push(cardId);
+        clearScanFeedback();
+        renderScanState(newSlotIndex);
+
+        // 讀滿三張：停止掃描並進入揭牌流程
+        if (appState.scannedCards.length === 3) {
+          this.stopRealWebNFC('completed');
+          beginSimultaneousReveal();
+        }
+
+        return { accepted: true, slotIndex: newSlotIndex, total: appState.scannedCards.length };
+      },
+
+      simulateScan(cardId) {
+        return this.receiveCard(cardId);
+      },
+
+      stopRealWebNFC(nextState = 'idle') {
+        if (this._abortController) {
+          try { this._abortController.abort(); } catch (e) {}
+          this._abortController = null;
+        }
+        if (this._reader) {
+          this._reader.onreading = null;
+          this._reader.onreadingerror = null;
+          this._reader = null;
+        }
+        if (nextState) {
+          appState.nfcState = nextState;
+          appState.nfcMessage = '';
+          renderNfcControls();
+        }
+      },
+
+      async startRealWebNFC() {
+        clearScanFeedback();
+
+        if (!window.isSecureContext) {
+          appState.nfcState = 'unsupported';
+          appState.nfcMessage = '目前網址並非安全連線（HTTPS），Web NFC 僅能在 HTTPS 環境運作。請改用 HTTPS 開啟，或先進入模擬模式測試。';
+          renderNfcControls();
+          return { supported: false, reason: 'INSECURE_CONTEXT' };
+        }
+
+        if (!('NDEFReader' in window)) {
+          appState.nfcState = 'unsupported';
+          appState.nfcMessage = '此裝置或瀏覽器不支援 Web NFC（請使用支援 NFC 的 Android 手機與 Chrome 瀏覽器）。你也可以選擇進入模擬模式體驗。';
+          renderNfcControls();
+          return { supported: false, reason: 'UNSUPPORTED' };
+        }
+
+        this.stopRealWebNFC(null);
+
+        try {
+          const controller = new AbortController();
+          const reader = new NDEFReader();
+          this._abortController = controller;
+          this._reader = reader;
+
+          await reader.scan({ signal: controller.signal });
+
+          appState.nfcState = 'scanning';
+          appState.nfcMessage = '';
+          renderNfcControls();
+
+          reader.onreading = (event) => {
+            if (appState.step !== 'scan') return;
+            let matchedText = null;
+            for (const record of event.message.records) {
+              if (record.recordType === 'text') {
+                const encoding = record.encoding || 'utf-8';
+                matchedText = new TextDecoder(encoding).decode(record.data).trim();
+                break;
+              }
+            }
+            if (matchedText === null) {
+              showScanFeedback('duplicate', '此標籤未包含 NDEF 文字內容，請改貼寫有 LEN-01～LEN-36 的雷諾曼實體卡');
+              return;
+            }
+            this.receiveCard(matchedText);
+          };
+
+          reader.onreadingerror = () => {
+            if (appState.step !== 'scan') return;
+            showScanFeedback('duplicate', '讀取失敗，請將卡片移開約 1 秒後，重新輕貼手機背面感應區');
+          };
+
+          return { supported: true };
+        } catch (err) {
+          this.stopRealWebNFC(null);
+          const name = err && err.name ? err.name : '';
+          if (name === 'NotAllowedError') {
+            appState.nfcState = 'denied';
+            appState.nfcMessage = '你已拒絕 NFC 授權。若要使用實體牌，請點「重試 NFC」並允許權限，或選擇進入模擬模式。';
+          } else if (name === 'NotSupportedError') {
+            appState.nfcState = 'unsupported';
+            appState.nfcMessage = '無法啟動 NFC，請確認手機系統設定已開啟 NFC 功能，或選擇進入模擬模式。';
+          } else if (name === 'AbortError') {
+            appState.nfcState = 'idle';
+            appState.nfcMessage = '';
+          } else {
+            appState.nfcState = 'error';
+            appState.nfcMessage = '啟動 NFC 時發生錯誤，請確認手機已開啟 NFC 且使用 Android Chrome，或進入模擬模式。';
+          }
+          renderNfcControls();
+          return { supported: false, reason: name || 'ERROR' };
+        }
+      },
+    };
+
+    /**
+     * ============================================================
+     * 4. 圖片資源與牌背／牌面繪製 (真實牌背 + 實體牌圖 + 佔位圖)
+     * ============================================================
+     */
+    const STARBURST_8_SVG = `
+      <svg viewBox="0 0 100 100" class="w-full h-full" aria-hidden="true">
+        <path d="M50 2 L56.5 34.5 L83.9 16.1 L65.5 43.5 L98 50 L65.5 56.5 L83.9 83.9 L56.5 65.5 L50 98 L43.5 65.5 L16.1 83.9 L34.5 56.5 L2 50 L34.5 43.5 L16.1 16.1 L43.5 34.5 Z" fill="#F1E5CD" />
+      </svg>
+    `;
+
+    function getFortuneTellerSrc() {
+      return (window.INLINE_ASSETS && window.INLINE_ASSETS.fortuneTeller) || 'images/fortune-teller.jpg';
+    }
+
+    function getCardBackSrc() {
+      if (window.INLINE_ASSETS && window.INLINE_ASSETS.cardBack !== undefined) {
+        return window.INLINE_ASSETS.cardBack;
+      }
+      return (window.LENORMAND_DECK && window.LENORMAND_DECK.CARD_BACK_IMAGE) || 'images/card-back.jpg';
+    }
+
+    function getCardFrontSrc(card) {
+      if (window.INLINE_ASSETS && window.INLINE_ASSETS.cards) {
+        return window.INLINE_ASSETS.cards[card.id] || '';
+      }
+      return card.image || '';
+    }
+
+    function applyStaticAssets() {
+      const ftSrc = getFortuneTellerSrc();
+      document.querySelectorAll('[data-fortune-teller]').forEach((img) => {
+        img.src = ftSrc;
+      });
+    }
+
+    function buildShuffleStacks() {
+      const backSrc = getCardBackSrc();
+      const layerHtml = (offsetX, offsetY, opacity) => `
+        <div class="shuffle-card-layer" style="transform: translate(${offsetX}px, ${offsetY}px); opacity: ${opacity};">
+          <img src="${backSrc}" alt="" />
+        </div>
+      `;
+      document.querySelectorAll('[data-shuffle-stack="left"]').forEach((el) => {
+        el.innerHTML = layerHtml(-4, 4, 0.72) + layerHtml(-2, 2, 0.88) + layerHtml(0, 0, 1);
+      });
+      document.querySelectorAll('[data-shuffle-stack="right"]').forEach((el) => {
+        el.innerHTML = layerHtml(4, 4, 0.72) + layerHtml(2, 2, 0.88) + layerHtml(0, 0, 1);
+      });
+    }
+
+    function createCardBackMarkup(isLit, slotIndex, flashStar) {
+      if (!isLit) {
+        // 淺灰褐色空牌位
+        return `
+          <div class="w-full h-full rounded-[10px] bg-taupe-pale/65 border border-dashed border-taupe flex flex-col items-center justify-center gap-1 select-none">
+            <span class="text-xs font-medium tracking-[0.14em] text-taupe">0${slotIndex + 1}</span>
+            <span class="text-[10px] tracking-[0.1em] text-taupe">等待感應</span>
+          </div>
+        `;
+      }
+      const backSrc = getCardBackSrc();
+      return `
+        <div class="w-full h-full rounded-[10px] bg-ink border border-ink/20 shadow-[0_8px_20px_rgba(41,59,62,0.18)] relative overflow-hidden select-none">
+          <img src="${backSrc}" alt="已感應的雷諾曼牌背" class="w-full h-full object-cover block" />
+          <div class="star-signal-flash ${flashStar ? 'is-active' : ''}" id="starFlash-${slotIndex}">
+            ${STARBURST_8_SVG}
+          </div>
+        </div>
+      `;
+    }
+
+    function createCardPlaceholderMarkup(card) {
+      return `
+        <div class="w-full h-full rounded-[10px] bg-paper border border-taupe/70 shadow-[0_6px_18px_rgba(41,59,62,0.08)] p-2 flex flex-col justify-between select-none">
+          <div class="text-left text-[11px] font-medium text-ink leading-none">${card.number}</div>
+          <div class="relative flex flex-col items-center justify-center my-auto py-2">
+            <div class="w-12 h-12 rounded-full bg-cream flex items-center justify-center">
+              <span class="text-sm font-medium tracking-[0.06em] text-ink">${escapeHtml(card.name)}</span>
+            </div>
+            <span class="mt-2 text-[9px] tracking-[0.12em] text-taupe">${card.nfcCode}</span>
+          </div>
+          <div class="flex items-center justify-end gap-1.5 text-ink">
+            <span class="text-[9px] font-medium tracking-[0.06em] uppercase">${escapeHtml(card.english)}</span>
+            <span class="text-[9px] font-medium">${card.number}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function createCardFrontMarkup(cardId) {
+      const card = LENORMAND_CARDS[cardId];
+      if (!card) return '';
+      const imgSrc = getCardFrontSrc(card);
+      if (!imgSrc) {
+        return createCardPlaceholderMarkup(card);
+      }
+      return `
+        <div class="w-full h-full rounded-[10px] bg-paper border border-taupe/60 shadow-[0_6px_18px_rgba(41,59,62,0.09)] relative overflow-hidden">
+          <img
+            src="${imgSrc}"
+            alt="${escapeHtml(card.number)} ${escapeHtml(card.name)} ${escapeHtml(card.english)}"
+            class="w-full h-full object-cover block"
+            onerror="handleCardImageError(this, '${card.id}')"
+          />
+        </div>
+      `;
+    }
+
+    function handleCardImageError(imgEl, cardId) {
+      const card = LENORMAND_CARDS[cardId];
+      if (!card || !imgEl || !imgEl.parentElement) return;
+      imgEl.parentElement.outerHTML = createCardPlaceholderMarkup(card);
+    }
+
+    /**
+     * ============================================================
+     * 5. 畫面切換與狀態渲染
+     * ============================================================
+     */
+    const screens = {
+      ask: document.getElementById('screen-ask'),
+      shuffle: document.getElementById('screen-shuffle'),
+      scan: document.getElementById('screen-scan'),
+      reading: document.getElementById('screen-reading'),
+    };
+
+    function updateStepDots(activeStep) {
+      const normalized = activeStep === 'revealing' ? 'scan' : activeStep;
+      const order = ['ask', 'shuffle', 'scan', 'reading'];
+      const activeIdx = order.indexOf(normalized);
+
+      document.querySelectorAll('#stepDots [data-dot]').forEach((dot) => {
+        const idx = order.indexOf(dot.getAttribute('data-dot'));
+        if (idx === activeIdx) {
+          dot.className = 'w-5 h-1.5 rounded-full bg-ink transition-all duration-300';
+        } else if (idx < activeIdx) {
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-ink/45 transition-all duration-300';
+        } else {
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-taupe/45 transition-all duration-300';
+        }
+      });
+    }
+
+    function goToStep(nextStep) {
+      appState.step = nextStep;
+      const appRoot = document.getElementById('appRoot');
+      // 揭牌到正面或進入解讀頁時停止背景裝飾動態
+      appRoot.classList.toggle('decor-paused', nextStep === 'reading');
+
+      Object.entries(screens).forEach(([key, el]) => {
+        const shouldShow = key === nextStep || (nextStep === 'revealing' && key === 'scan');
+        el.classList.toggle('hidden', !shouldShow);
+      });
+      updateStepDots(nextStep);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderScanState(justLitIndex = -1) {
+      const count = appState.scannedCards.length;
+      document.getElementById('scanProgressBadge').textContent = `已感應 ${count}／3`;
+
+      const promptText = document.getElementById('scanPromptText');
+      if (count === 0) {
+        promptText.textContent = '請把第一張牌輕貼手機背面';
+      } else if (count === 1) {
+        promptText.textContent = '已收到第一張，移開後請貼第二張牌';
+      } else if (count === 2) {
+        promptText.textContent = '已收到第二張，移開後請貼第三張牌';
+      } else {
+        promptText.textContent = '三張牌皆已感應完成，即將同步揭牌…';
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const cardId = appState.scannedCards[i];
+        const isLit = Boolean(cardId);
+        const backEl = document.getElementById(`slotBack-${i}`);
+        const frontEl = document.getElementById(`slotFront-${i}`);
+        const flipperEl = document.getElementById(`slotFlipper-${i}`);
+        const labelEl = document.getElementById(`slotLabel-${i}`);
+
+        // 避免重繪先前已就緒牌位的動畫，讓連續感應順暢不阻擋
+        if (i === justLitIndex || justLitIndex === -1) {
+          backEl.innerHTML = createCardBackMarkup(isLit, i, i === justLitIndex);
+          frontEl.innerHTML = isLit ? createCardFrontMarkup(cardId) : '';
+        }
+
+        if (appState.step !== 'revealing') {
+          flipperEl.classList.remove('is-flipped');
+        }
+
+        if (i === justLitIndex) {
+          backEl.classList.remove('slot-just-lit');
+          void backEl.offsetWidth;
+          backEl.classList.add('slot-just-lit');
+        }
+
+        if (isLit) {
+          labelEl.textContent = `${POSITION_LABELS[i]}・已感應`;
+          labelEl.className = 'text-[11px] tracking-[0.06em] text-ink font-medium';
+        } else {
+          labelEl.textContent = POSITION_LABELS[i];
+          labelEl.className = 'text-[11px] tracking-[0.08em] text-taupe';
+        }
+      }
+    }
+
+    function showScanFeedback(type, message) {
+      const banner = document.getElementById('scanFeedbackBanner');
+      banner.textContent = message;
+      banner.className =
+        'w-full rounded-xl px-3.5 py-2 text-xs text-center border bg-cream-soft border-taupe text-ink font-medium transition-all';
+    }
+
+    function clearScanFeedback() {
+      const banner = document.getElementById('scanFeedbackBanner');
+      banner.textContent = '';
+      banner.className = 'hidden';
+    }
+
+    function triggerDuplicateSlotShake(slotIndex) {
+      const wrapper = document.getElementById(`slotWrapper-${slotIndex}`);
+      if (!wrapper) return;
+      wrapper.classList.remove('slot-duplicate-shake');
+      void wrapper.offsetWidth;
+      wrapper.classList.add('slot-duplicate-shake');
+    }
+
+    function renderNfcControls() {
+      const statusDot = document.getElementById('nfcStatusDot');
+      const statusLabel = document.getElementById('nfcStatusLabel');
+      const startNfcBtn = document.getElementById('startNfcBtn');
+      const stopNfcBtn = document.getElementById('stopNfcBtn');
+      const fallbackBox = document.getElementById('nfcFallbackBox');
+      const fallbackMsg = document.getElementById('nfcFallbackMsg');
+      const testTool = document.getElementById('testToolPanel');
+      const toggleSimBtn = document.getElementById('toggleSimModeBtn');
+
+      if (!statusDot || !startNfcBtn) return;
+
+      testTool.classList.toggle('hidden', !appState.simulationMode);
+      toggleSimBtn.textContent = appState.simulationMode ? '隱藏模擬模式' : '切換模擬模式';
+
+      if (appState.nfcState === 'scanning') {
+        statusDot.className = 'w-2 h-2 rounded-full bg-ink animate-pulse';
+        statusLabel.textContent = 'NFC 感應中，請輕貼實體牌';
+        startNfcBtn.classList.add('hidden');
+        stopNfcBtn.classList.remove('hidden');
+        fallbackBox.classList.add('hidden');
+      } else if (appState.nfcState === 'completed') {
+        statusDot.className = 'w-2 h-2 rounded-full bg-ink';
+        statusLabel.textContent = '已收齊三張牌，停止掃描';
+        startNfcBtn.classList.add('hidden');
+        stopNfcBtn.classList.add('hidden');
+        fallbackBox.classList.add('hidden');
+      } else if (appState.nfcState === 'unsupported' || appState.nfcState === 'denied' || appState.nfcState === 'error') {
+        statusDot.className = 'w-2 h-2 rounded-full bg-taupe';
+        statusLabel.textContent = appState.nfcState === 'denied' ? '未取得 NFC 權限' : '目前無法使用實體 NFC';
+        startNfcBtn.classList.add('hidden');
+        stopNfcBtn.classList.add('hidden');
+        fallbackMsg.textContent = appState.nfcMessage;
+        fallbackBox.classList.remove('hidden');
+      } else {
+        statusDot.className = 'w-2 h-2 rounded-full bg-taupe';
+        statusLabel.textContent = '尚未啟動實體 NFC';
+        startNfcBtn.classList.remove('hidden');
+        stopNfcBtn.classList.add('hidden');
+        fallbackBox.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Step 4: 三個牌背停留約 0.5 秒 -> 繞垂直軸同步翻開 -> 停止背景裝飾動作 -> 進入解讀頁
+     */
+    function beginSimultaneousReveal() {
+      appState.step = 'revealing';
+      const nfcControlPanel = document.getElementById('nfcControlPanel');
+      const testTool = document.getElementById('testToolPanel');
+      const simulateBtn = document.getElementById('simulateScanBtn');
+      if (nfcControlPanel) nfcControlPanel.classList.add('opacity-45', 'pointer-events-none');
+      if (testTool) testTool.classList.add('opacity-45', 'pointer-events-none');
+      if (simulateBtn) simulateBtn.disabled = true;
+
+      // 三個牌背一起停留約半秒 (500ms)
+      scheduleTimer(() => {
+        // 翻開瞬間停止背景裝飾動作
+        document.getElementById('appRoot').classList.add('decor-paused');
+        document.getElementById('scanPromptText').textContent = '三張牌同步揭曉…';
+
+        for (let i = 0; i < 3; i++) {
+          const flipperEl = document.getElementById(`slotFlipper-${i}`);
+          const labelEl = document.getElementById(`slotLabel-${i}`);
+          const card = LENORMAND_CARDS[appState.scannedCards[i]];
+          flipperEl.classList.add('is-flipped');
+          if (card) {
+            labelEl.textContent = `${card.number} ${card.name}`;
+            labelEl.className = 'text-[11px] tracking-[0.08em] text-ink font-medium';
+          }
+        }
+
+        const waitMs = prefersReducedMotion() ? 1000 : 1850;
+        scheduleTimer(() => {
+          renderReadingScreen();
+          goToStep('reading');
+        }, waitMs);
+      }, 500);
+    }
+
+    /**
+     * ============================================================
+     * 6. 真實 AI 解讀串接與渲染 (Step 5)
+     * ============================================================
+     */
+    function formatCardSequenceText(cardIds) {
+      return cardIds.map((id) => LENORMAND_CARDS[id].name).join(' → ');
+    }
+
+    function renderReadingCardsAndHeader() {
+      document.getElementById('readingQuestionText').textContent = appState.question;
+      document.getElementById('readingSequenceText').textContent = formatCardSequenceText(appState.scannedCards);
+
+      const rowEl = document.getElementById('readingCardsRow');
+      rowEl.innerHTML = appState.scannedCards
+        .map((cardId, idx) => {
+          const card = LENORMAND_CARDS[cardId];
+          return `
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="w-full aspect-[2/3.05]">
+                ${createCardFrontMarkup(cardId)}
+              </div>
+              <div class="text-center leading-tight">
+                <div class="text-[11px] font-medium text-ink">${card.number} ${escapeHtml(card.name)}</div>
+                <div class="text-[9px] tracking-[0.08em] text-taupe uppercase">${escapeHtml(card.english)}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderReadingBodyState() {
+      const loadingEl = document.getElementById('readingLoadingState');
+      const errorEl = document.getElementById('readingErrorState');
+      const errorTextEl = document.getElementById('readingErrorText');
+      const bodyEl = document.getElementById('readingBodyText');
+      const copyBtn = document.getElementById('copyReadingBtn');
+
+      loadingEl.classList.toggle('hidden', appState.readingStatus !== 'loading');
+      errorEl.classList.toggle('hidden', appState.readingStatus !== 'error');
+
+      if (appState.readingStatus === 'success') {
+        const paragraphs = appState.aiReadingText
+          .split(/\n+/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        bodyEl.innerHTML = paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+        bodyEl.classList.remove('hidden');
+        copyBtn.disabled = false;
+        copyBtn.classList.remove('opacity-45', 'cursor-not-allowed');
+      } else {
+        bodyEl.innerHTML = '';
+        bodyEl.classList.add('hidden');
+        copyBtn.disabled = true;
+        copyBtn.classList.add('opacity-45', 'cursor-not-allowed');
+        if (appState.readingStatus === 'error') {
+          errorTextEl.textContent = appState.readingErrorMsg || '暫時無法取得 AI 解讀，請確認伺服器連線或稍後再試。';
+        }
+      }
+    }
+
+    async function fetchAIReading() {
+      if (!appState.question || appState.scannedCards.length !== 3) return;
+
+      appState.readingStatus = 'loading';
+      appState.aiReadingText = '';
+      appState.readingErrorMsg = '';
+      renderReadingBodyState();
+
+      try {
+        const payload = {
+          question: appState.question,
+          cards: appState.scannedCards.map((id, idx) => ({
+            order: idx + 1,
+            id,
+            number: LENORMAND_CARDS[id].number,
+            name: LENORMAND_CARDS[id].name,
+            nfcCode: LENORMAND_CARDS[id].nfcCode,
+          })),
+        };
+
+        const res = await fetch(READING_API_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        let data = null;
+        try { data = await res.json(); } catch (e) { data = null; }
+
+        if (!res.ok || !data || !data.reading) {
+          throw new Error((data && data.error) || '伺服器未能回傳解讀內容');
+        }
+
+        appState.readingStatus = 'success';
+        appState.aiReadingText = String(data.reading).trim();
+        renderReadingBodyState();
+      } catch (err) {
+        appState.readingStatus = 'error';
+        appState.readingErrorMsg = err && err.message ? `解讀產生失敗：${err.message}` : '解讀產生失敗，請點擊下方按鈕重試。';
+        renderReadingBodyState();
+      }
+    }
+
+    function renderReadingScreen() {
+      renderReadingCardsAndHeader();
+      document.getElementById('copyBtnLabel').textContent = '複製解讀';
+      fetchAIReading();
+    }
+
+    /**
+     * ============================================================
+     * 7. 複製與 Toast 回饋
+     * ============================================================
+     */
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden', 'toast-enter');
+      void toast.offsetWidth;
+      toast.classList.add('toast-enter');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.classList.add('hidden'); }, 2200);
+    }
+
+    async function copyReadingText() {
+      if (appState.readingStatus !== 'success' || !appState.aiReadingText) {
+        showToast('請等待解讀完成後再複製');
+        return;
+      }
+      const seqNames = appState.scannedCards.map((id) => LENORMAND_CARDS[id].name).join(' → ');
+      const text = [
+        `問題：${appState.question}`,
+        `牌陣（左至右）：${seqNames}`,
+        ``,
+        appState.aiReadingText,
+      ].join('\n');
+
+      let copied = false;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (err) {
+          copied = false;
+        }
+      }
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (err) {
+          copied = false;
+        }
+      }
+
+      if (copied) {
+        document.getElementById('copyBtnLabel').textContent = '已複製';
+        showToast('已複製完整解讀');
+        scheduleTimer(() => {
+          const label = document.getElementById('copyBtnLabel');
+          if (label) label.textContent = '複製解讀';
+        }, 2200);
+      } else {
+        showToast('目前瀏覽器無法自動複製，請手動選取文字');
+      }
+    }
+
+    /**
+     * ============================================================
+     * 8. 模擬器、提問與重置流程
+     * ============================================================
+     */
+    function renderMockCardSelector() {
+      const selectEl = document.getElementById('mockCardSelect');
+      const metaEl = document.getElementById('mockSelectedMeta');
+      if (!selectEl) return;
+
+      if (selectEl.options.length !== CARDS_LIST.length) {
+        selectEl.innerHTML = CARDS_LIST
+          .map((c) => `<option value="${c.id}">${c.number}｜${escapeHtml(c.name)}（${c.nfcCode}）</option>`)
+          .join('');
+      }
+      selectEl.value = appState.selectedMockCard;
+
+      const activeCard = LENORMAND_CARDS[appState.selectedMockCard];
+      if (metaEl && activeCard) {
+        metaEl.textContent = `目前選取：${activeCard.number} ${activeCard.name}（${activeCard.nfcCode}）｜可重複感應測試`;
+      }
+    }
+
+    function updateAskControls() {
+      const input = document.getElementById('questionInput');
+      const startBtn = document.getElementById('startBtn');
+      const charCount = document.getElementById('charCount');
+      const hint = document.getElementById('questionHint');
+      const val = input.value;
+      const valid = val.trim().length > 0;
+
+      charCount.textContent = `${val.length} / 140`;
+      startBtn.disabled = !valid;
+
+      if (valid) {
+        hint.textContent = '已準備好，點擊開始占卜';
+        hint.className = 'text-ink font-medium';
+        startBtn.className =
+          'w-full py-3.5 rounded-full text-sm font-medium tracking-[0.18em] transition-all duration-300 flex items-center justify-center gap-2 bg-ink text-paper shadow-[0_8px_22px_rgba(41,59,62,0.18)] hover:bg-ink-deep active:scale-[0.99] cursor-pointer';
+      } else {
+        hint.textContent = '輸入問題後即可開始占卜';
+        hint.className = 'text-taupe';
+        startBtn.className =
+          'w-full py-3.5 rounded-full text-sm font-medium tracking-[0.18em] transition-all duration-300 flex items-center justify-center gap-2 bg-taupe-pale text-taupe border border-taupe-light cursor-not-allowed';
+      }
+    }
+
+    function resetReadingSession() {
+      clearAllTimers();
+      LenormandNFCBridge.stopRealWebNFC('idle');
+      appState.question = '';
+      appState.scannedCards = [];
+      appState.selectedMockCard = 'child';
+      appState.nfcState = 'idle';
+      appState.nfcMessage = '';
+      appState.readingStatus = 'idle';
+      appState.aiReadingText = '';
+      appState.readingErrorMsg = '';
+      appState.isGatheringShuffle = false;
+      clearScanFeedback();
+
+      const shuffleStage = document.getElementById('shuffleStage');
+      if (shuffleStage) shuffleStage.classList.remove('is-gathering');
+
+      const input = document.getElementById('questionInput');
+      input.value = '';
+      updateAskControls();
+
+      const nfcControlPanel = document.getElementById('nfcControlPanel');
+      const testTool = document.getElementById('testToolPanel');
+      const simulateBtn = document.getElementById('simulateScanBtn');
+      const doneShuffleBtn = document.getElementById('doneShuffleBtn');
+      if (nfcControlPanel) nfcControlPanel.classList.remove('opacity-45', 'pointer-events-none');
+      if (testTool) testTool.classList.remove('opacity-45', 'pointer-events-none');
+      if (simulateBtn) simulateBtn.disabled = false;
+      if (doneShuffleBtn) doneShuffleBtn.disabled = false;
+
+      renderNfcControls();
+      renderMockCardSelector();
+      renderScanState(-1);
+      goToStep('ask');
+    }
+
+    /**
+     * ============================================================
+     * 9. 初始化與事件綁定
+     * ============================================================
+     */
+    function initApp() {
+      applyStaticAssets();
+      buildShuffleStacks();
+      updateAskControls();
+      renderMockCardSelector();
+      renderNfcControls();
+      renderScanState(-1);
+
+      const questionInput = document.getElementById('questionInput');
+      questionInput.addEventListener('input', updateAskControls);
+
+      document.getElementById('startBtn').addEventListener('click', () => {
+        const trimmed = questionInput.value.trim();
+        if (!trimmed) return;
+        appState.question = trimmed;
+        appState.isGatheringShuffle = false;
+        document.getElementById('shuffleStage').classList.remove('is-gathering');
+        document.getElementById('doneShuffleBtn').disabled = false;
+        document.getElementById('shuffleQuestionText').textContent = appState.question;
+        goToStep('shuffle');
+      });
+
+      document.getElementById('editQuestionBtn').addEventListener('click', () => {
+        LenormandNFCBridge.stopRealWebNFC('idle');
+        goToStep('ask');
+        questionInput.focus();
+      });
+
+      // 洗牌頁「我洗好了」：兩疊牌收回中央後再帶到感應頁
+      document.getElementById('doneShuffleBtn').addEventListener('click', () => {
+        if (appState.isGatheringShuffle) return;
+        appState.isGatheringShuffle = true;
+        const btn = document.getElementById('doneShuffleBtn');
+        const stage = document.getElementById('shuffleStage');
+        btn.disabled = true;
+        stage.classList.add('is-gathering');
+
+        const gatherWait = prefersReducedMotion() ? 220 : 520;
+        scheduleTimer(() => {
+          LenormandNFCBridge.stopRealWebNFC('idle');
+          appState.scannedCards = [];
+          appState.nfcState = 'idle';
+          appState.nfcMessage = '';
+          appState.isGatheringShuffle = false;
+          stage.classList.remove('is-gathering');
+          btn.disabled = false;
+          clearScanFeedback();
+
+          const nfcControlPanel = document.getElementById('nfcControlPanel');
+          const testTool = document.getElementById('testToolPanel');
+          const simulateBtn = document.getElementById('simulateScanBtn');
+          if (nfcControlPanel) nfcControlPanel.classList.remove('opacity-45', 'pointer-events-none');
+          if (testTool) testTool.classList.remove('opacity-45', 'pointer-events-none');
+          if (simulateBtn) simulateBtn.disabled = false;
+
+          renderNfcControls();
+          renderScanState(-1);
+          goToStep('scan');
+        }, gatherWait);
+      });
+
+      document.getElementById('startNfcBtn').addEventListener('click', () => {
+        LenormandNFCBridge.startRealWebNFC();
+      });
+
+      document.getElementById('stopNfcBtn').addEventListener('click', () => {
+        LenormandNFCBridge.stopRealWebNFC('idle');
+      });
+
+      document.getElementById('retryNfcBtn').addEventListener('click', () => {
+        LenormandNFCBridge.startRealWebNFC();
+      });
+
+      document.getElementById('enterSimModeBtn').addEventListener('click', () => {
+        appState.simulationMode = true;
+        renderNfcControls();
+        showToast('已開啟模擬模式');
+      });
+
+      document.getElementById('toggleSimModeBtn').addEventListener('click', () => {
+        appState.simulationMode = !appState.simulationMode;
+        renderNfcControls();
+      });
+
+      document.getElementById('mockCardSelect').addEventListener('change', (e) => {
+        appState.selectedMockCard = e.target.value;
+        renderMockCardSelector();
+      });
+
+      document.getElementById('mockPrevCardBtn').addEventListener('click', () => {
+        const idx = CARDS_LIST.findIndex((c) => c.id === appState.selectedMockCard);
+        appState.selectedMockCard = CARDS_LIST[(idx - 1 + CARDS_LIST.length) % CARDS_LIST.length].id;
+        renderMockCardSelector();
+      });
+
+      document.getElementById('mockNextCardBtn').addEventListener('click', () => {
+        const idx = CARDS_LIST.findIndex((c) => c.id === appState.selectedMockCard);
+        appState.selectedMockCard = CARDS_LIST[(idx + 1) % CARDS_LIST.length].id;
+        renderMockCardSelector();
+      });
+
+      document.getElementById('simulateScanBtn').addEventListener('click', () => {
+        LenormandNFCBridge.simulateScan(appState.selectedMockCard);
+      });
+
+      document.getElementById('retryReadingBtn').addEventListener('click', fetchAIReading);
+      document.getElementById('copyReadingBtn').addEventListener('click', copyReadingText);
+      document.getElementById('restartBtn').addEventListener('click', resetReadingSession);
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
